@@ -61,6 +61,15 @@ class LedgerTests(unittest.TestCase):
             (root / "data" / "games.json").write_text(
                 json.dumps([game]), encoding="utf-8"
             )
+            (root / "data" / "teams.json").write_text(
+                json.dumps(
+                    [
+                        {"id": "1", "name": "Atlanta Hawks", "abbreviation": "ATL"},
+                        {"id": "2", "name": "Boston Celtics", "abbreviation": "BOS"},
+                    ]
+                ),
+                encoding="utf-8",
+            )
             summary = copy.deepcopy(SUMMARY)
             summary["boxscore"]["players"][0]["statistics"][0]["athletes"][0][
                 "stats"

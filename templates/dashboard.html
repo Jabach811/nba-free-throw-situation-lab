@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A situation-level analysis of every NBA free throw from the 2025-26 regular season, Play-In, and playoffs.">
+  <title>NBA Free Throw Situation Lab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f4f2ec;
+      --muted: #9aa4ae;
+      --faint: #67727e;
+      --bg: #080b0f;
+      --side: #0c1117;
+      --panel: #111820;
+      --panel-2: #151e28;
+      --line: #25313d;
+      --line-soft: #1b252f;
+      --orange: #ff9f43;
+      --orange-2: #f47a32;
+      --mint: #72d6ad;
+      --red: #ff726f;
+      --sidebar: 310px;
+      --radius: 14px;
+      --shadow: 0 24px 70px rgba(0,0,0,.28);
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--bg); scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 87% -5%, rgba(255,159,67,.12), transparent 31rem),
+        linear-gradient(180deg, #0b1016, var(--bg) 38rem);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    button, input, select { font: inherit; }
+    button { color: inherit; }
+    .skip-link {
+      position: fixed; top: -60px; left: 16px; z-index: 100;
+      padding: 11px 15px; border-radius: 8px; color: #111; background: var(--orange);
+    }
+    .skip-link:focus { top: 16px; }
+    :focus-visible { outline: 3px solid rgba(255,159,67,.75); outline-offset: 2px; }
+
+    .sidebar {
+      position: fixed; inset: 0 auto 0 0; z-index: 30;
+      display: flex; flex-direction: column; width: var(--sidebar);
+      border-right: 1px solid var(--line); background: rgba(12,17,23,.97);
+      box-shadow: 18px 0 60px rgba(0,0,0,.18); backdrop-filter: blur(18px);
+    }
+    .brand {
+      display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 0 20px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .ball-mark {
+      display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 auto;
+      border: 1px solid rgba(255,159,67,.55); border-radius: 50%; color: var(--orange);
+      background: radial-gradient(circle at 35% 30%, rgba(255,159,67,.20), rgba(255,159,67,.04));
+      box-shadow: inset 0 0 0 4px var(--side); font-size: .72rem; font-weight: 900;
+    }
+    .brand-name { font-size: .78rem; font-weight: 850; letter-spacing: .11em; text-transform: uppercase; }
+    .brand-season { display: block; margin-top: 3px; color: var(--muted); font-size: .68rem; letter-spacing: .06em; }
+    .nav-tools { padding: 16px 16px 10px; }
+    .search {
+      width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--line);
+      border-radius: 9px; color: var(--ink); background: #0a0f14;
+    }
+    .search::placeholder { color: #66727e; }
+    .league-button, .team-button, .player-button {
+      width: 100%; border: 0; text-align: left; cursor: pointer;
+    }
+    .league-button {
+      display: flex; align-items: center; justify-content: space-between; min-height: 44px;
+      margin-top: 10px; padding: 0 12px; border-radius: 9px; color: #ccd4dc; background: transparent;
+      font-weight: 700;
+    }
+    .league-button:hover, .league-button.active { color: var(--ink); background: var(--panel-2); }
+    .league-button.active { box-shadow: inset 3px 0 var(--orange); }
+    .nav-label {
+      padding: 9px 20px 8px; color: var(--faint); font-size: .66rem;
+      font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+    }
+    .team-nav { min-height: 0; overflow: auto; padding: 0 10px 20px; scrollbar-color: #344454 transparent; }
+    .team-group { margin: 2px 0; }
+    .team-button {
+      display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 9px;
+      min-height: 45px; padding: 5px 9px; border-radius: 9px; color: #b9c3cc; background: transparent;
+    }
+    .team-button:hover, .team-button.active { color: var(--ink); background: var(--panel-2); }
+    .team-button.active { box-shadow: inset 3px 0 var(--orange); }
+    .team-code {
+      display: grid; place-items: center; width: 32px; height: 27px; border: 1px solid var(--line);
+      border-radius: 7px; color: var(--orange); background: #0a0f14; font-size: .62rem; font-weight: 900;
+    }
+    .team-name { overflow: hidden; font-size: .78rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .chevron { color: var(--faint); font-size: .66rem; transition: transform .18s ease; }
+    .team-group.open .chevron { transform: rotate(90deg); }
+    .player-list { display: none; padding: 2px 0 7px 43px; }
+    .team-group.open .player-list { display: block; }
+    .player-button {
+      min-height: 33px; padding: 6px 10px; border-radius: 7px; color: #87939f;
+      background: transparent; font-size: .75rem;
+    }
+    .player-button:hover, .player-button.active { color: var(--ink); background: #18222c; }
+    .sidebar-foot {
+      margin-top: auto; padding: 14px 18px; border-top: 1px solid var(--line-soft);
+      color: var(--faint); font-size: .67rem; line-height: 1.5;
+    }
+
+    .mobile-bar { display: none; }
+    .overlay { display: none; }
+    .main { margin-left: var(--sidebar); min-height: 100vh; }
+    .workspace { width: min(1260px, calc(100% - 54px)); margin: 0 auto; padding: 42px 0 54px; }
+    .topline {
+      display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 34px;
+    }
+    .crumbs { color: var(--muted); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .verified {
+      display: inline-flex; align-items: center; gap: 8px; padding: 8px 11px;
+      border: 1px solid var(--line); border-radius: 999px; color: #bdc9d3; background: rgba(17,24,32,.7);
+      font-size: .7rem;
+    }
+    .verified::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 4px rgba(114,214,173,.1); }
+    .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px; align-items: end; }
+    .kicker { margin: 0 0 12px; color: var(--orange); font-size: .68rem; font-weight: 850; letter-spacing: .15em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(2.35rem, 5.7vw, 5.4rem); line-height: .94; letter-spacing: -.06em; }
+    .subtitle { max-width: 730px; margin: 17px 0 0; color: var(--muted); font-size: .96rem; line-height: 1.65; }
+    .hero-rate { min-width: 155px; padding: 0 0 7px; text-align: right; }
+    .hero-rate strong { display: block; color: var(--orange); font-size: clamp(2.7rem, 6vw, 5.4rem); line-height: .85; letter-spacing: -.06em; }
+    .hero-rate span { display: block; margin-top: 10px; color: var(--muted); font-size: .68rem; font-weight: 750; letter-spacing: .11em; text-transform: uppercase; }
+
+    .metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin: 32px 0 22px; }
+    .metric, .panel {
+      border: 1px solid var(--line); border-radius: var(--radius);
+      background: linear-gradient(145deg, rgba(21,30,40,.96), rgba(14,20,27,.96)); box-shadow: var(--shadow);
+    }
+    .metric { min-height: 116px; padding: 20px; box-shadow: none; }
+    .metric-label { color: var(--muted); font-size: .66rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .metric-value { display: block; margin-top: 12px; font-size: clamp(1.65rem, 3vw, 2.55rem); line-height: 1; letter-spacing: -.045em; }
+    .metric-note { display: block; margin-top: 8px; color: var(--faint); font-size: .7rem; }
+
+    .analysis-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(290px, .75fr); gap: 14px; }
+    .panel { overflow: hidden; box-shadow: none; }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      min-height: 70px; padding: 15px 20px; border-bottom: 1px solid var(--line);
+    }
+    .panel-title { margin: 0; font-size: .92rem; letter-spacing: -.01em; }
+    .panel-note { margin: 4px 0 0; color: var(--faint); font-size: .68rem; }
+    select {
+      max-width: 220px; height: 38px; padding: 0 32px 0 11px; border: 1px solid var(--line);
+      border-radius: 8px; color: var(--ink); background: #0b1117; cursor: pointer;
+    }
+    .chart { padding: 9px 20px 20px; }
+    .chart-row {
+      display: grid; grid-template-columns: minmax(105px, 1.1fr) minmax(150px, 2fr) 60px 70px;
+      gap: 12px; align-items: center; min-height: 48px; border-bottom: 1px solid var(--line-soft);
+    }
+    .chart-row:last-child { border-bottom: 0; }
+    .chart-label { overflow: hidden; color: #d8dee4; font-size: .76rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-track { height: 8px; overflow: hidden; border-radius: 999px; background: #0a0f14; }
+    .bar { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--orange-2), var(--orange)); transform-origin: left; animation: grow .42s ease both; }
+    .chart-pct { color: var(--ink); font-size: .76rem; font-weight: 850; text-align: right; }
+    .chart-n { color: var(--faint); font-size: .68rem; text-align: right; }
+    .insights { padding: 8px 20px 18px; }
+    .insight { position: relative; margin: 0; padding: 15px 0 15px 22px; border-bottom: 1px solid var(--line-soft); color: #c3ccd4; font-size: .78rem; line-height: 1.6; }
+    .insight:last-child { border-bottom: 0; }
+    .insight::before { content: ""; position: absolute; top: 21px; left: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); }
+    .method-card { margin-top: 14px; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius); color: #8895a1; background: rgba(11,16,22,.72); font-size: .72rem; line-height: 1.6; }
+    .method-card strong { color: #cbd4dc; }
+
+    .roster-panel { margin-top: 14px; }
+    .roster { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1px; background: var(--line); }
+    .roster-card {
+      display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; min-height: 70px;
+      padding: 13px 18px; border: 0; color: inherit; background: var(--panel); text-align: left; cursor: pointer;
+    }
+    .roster-card:hover { background: var(--panel-2); }
+    .roster-name { display: block; font-size: .8rem; font-weight: 750; }
+    .roster-sample { display: block; margin-top: 5px; color: var(--faint); font-size: .67rem; }
+    .roster-rate { color: var(--orange); font-size: 1.15rem; font-weight: 850; }
+    .empty { padding: 28px 20px; color: var(--muted); font-size: .8rem; }
+    footer { display: flex; justify-content: space-between; gap: 18px; padding-top: 26px; color: #626e79; font-size: .66rem; }
+    @keyframes grow { from { transform: scaleX(0); } }
+
+    @media (max-width: 1050px) {
+      :root { --sidebar: 280px; }
+      .analysis-grid { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    }
+    @media (max-width: 760px) {
+      .mobile-bar {
+        position: sticky; top: 0; z-index: 25; display: flex; align-items: center; justify-content: space-between;
+        height: 58px; padding: 0 14px; border-bottom: 1px solid var(--line); background: rgba(8,11,15,.92); backdrop-filter: blur(16px);
+      }
+      .menu-button { width: 40px; height: 38px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
+      .mobile-title { font-size: .7rem; font-weight: 850; letter-spacing: .1em; text-transform: uppercase; }
+      .sidebar { width: min(88vw, 330px); transform: translateX(-105%); transition: transform .22s ease; }
+      body.nav-open .sidebar { transform: translateX(0); }
+      .overlay { position: fixed; inset: 0; z-index: 29; background: rgba(0,0,0,.55); }
+      body.nav-open .overlay { display: block; }
+      .main { margin-left: 0; }
+      .workspace { width: min(100% - 28px, 1260px); padding-top: 28px; }
+      .topline { margin-bottom: 25px; }
+      .hero { grid-template-columns: 1fr; }
+      .hero-rate { display: none; }
+      .chart-row { grid-template-columns: minmax(90px, 1fr) 1.5fr 52px; gap: 9px; }
+      .chart-n { display: none; }
+      .roster { grid-template-columns: 1fr; }
+      footer { flex-direction: column; }
+    }
+    @media (max-width: 480px) {
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .metric { min-height: 102px; padding: 16px; }
+      .panel-head { align-items: flex-start; flex-direction: column; }
+      select { width: 100%; max-width: none; }
+      .chart { padding-inline: 14px; }
+      .chart-row { grid-template-columns: 94px 1fr 48px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to analysis</a>
+  <div class="mobile-bar">
+    <button class="menu-button" id="menu-button" type="button" aria-label="Open team navigation" aria-expanded="false">☰</button>
+    <span class="mobile-title">Free Throw Situation Lab</span>
+    <span aria-hidden="true">FT</span>
+  </div>
+  <div class="overlay" id="overlay"></div>
+
+  <aside class="sidebar" id="sidebar" aria-label="League, team, and player navigation">
+    <div class="brand">
+      <span class="ball-mark">FT</span>
+      <span class="brand-name">Situation Lab<span class="brand-season">2025-26 NBA</span></span>
+    </div>
+    <div class="nav-tools">
+      <input class="search" id="nav-search" type="search" placeholder="Find team or player" aria-label="Find a team or player">
+      <button class="league-button active" id="league-nav" type="button"><span>League overview</span><span>30 teams</span></button>
+    </div>
+    <div class="nav-label">Teams & players</div>
+    <nav class="team-nav" id="team-nav"></nav>
+    <div class="sidebar-foot">1,322 games reconciled · Regular season, Play-In, and playoffs · 62,296 free throws</div>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="workspace">
+      <div class="topline">
+        <div class="crumbs" id="crumbs">NBA / League overview</div>
+        <div class="verified">Ledger fully reconciled</div>
+      </div>
+      <section class="hero" aria-labelledby="page-title">
+        <div>
+          <p class="kicker" id="kicker">League-wide summary</p>
+          <h1 id="page-title">2025-26 NBA</h1>
+          <p class="subtitle" id="subtitle">Every free throw, separated by sequence, trip type, interruption, game state, quarter, and player workload.</p>
+        </div>
+        <div class="hero-rate"><strong id="hero-rate">78.1%</strong><span>Free throw percentage</span></div>
+      </section>
+
+      <section class="metrics" aria-label="Summary metrics">
+        <article class="metric"><span class="metric-label">Attempts</span><strong class="metric-value" id="attempts">62,296</strong><span class="metric-note">Tracked free throws</span></article>
+        <article class="metric"><span class="metric-label">Makes</span><strong class="metric-value" id="makes">48,657</strong><span class="metric-note">Reconciled results</span></article>
+        <article class="metric"><span class="metric-label">Misses</span><strong class="metric-value" id="misses">13,639</strong><span class="metric-note">Sequence-aware misses</span></article>
+        <article class="metric"><span class="metric-label" id="context-label">Coverage</span><strong class="metric-value" id="context-value">563</strong><span class="metric-note" id="context-note">Players with attempts</span></article>
+      </section>
+
+      <section class="analysis-grid">
+        <article class="panel" aria-labelledby="breakdown-title">
+          <div class="panel-head">
+            <div><h2 class="panel-title" id="breakdown-title">Situational breakdown</h2><p class="panel-note" id="dimension-note">Results by free throw trip type</p></div>
+            <select id="dimension-select" aria-label="Choose analysis dimension">
+              <option value="trip_type">Trip type</option>
+              <option value="position">Attempt position</option>
+              <option value="previous_result">Previous attempt result</option>
+              <option value="interruption_state">Interrupted vs uninterrupted</option>
+              <option value="interruption_type">Interruption type</option>
+              <option value="period">Quarter / overtime</option>
+              <option value="phase">Regular season vs postseason</option>
+              <option value="clutch">Clutch state</option>
+              <option value="score_state">Leading / tied / trailing</option>
+              <option value="total_minutes">Total minutes played</option>
+              <option value="stint_minutes">Current stint length</option>
+              <option value="venue">Home / away</option>
+            </select>
+          </div>
+          <div class="chart" id="breakdown-chart"></div>
+        </article>
+
+        <aside class="panel" aria-labelledby="insights-title">
+          <div class="panel-head"><div><h2 class="panel-title" id="insights-title">What stands out</h2><p class="panel-note">Generated from qualifying samples</p></div></div>
+          <div class="insights" id="insights"></div>
+        </aside>
+      </section>
+
+      <section class="panel roster-panel" id="roster-panel" hidden>
+        <div class="panel-head"><div><h2 class="panel-title">Player index</h2><p class="panel-note">Select a player for the full situational profile</p></div></div>
+        <div class="roster" id="roster"></div>
+      </section>
+
+      <div class="method-card"><strong>Workload context:</strong> “Total minutes played” is cumulative court time before the attempt. “Current stint length” is uninterrupted time on the floor since the player last checked in. Both use 10-minute bands. Ten attempts (0.016% of the ledger) lack reliable substitution context and remain labeled unknown instead of being guessed.</div>
+      <footer><span>NBA Free Throw Situation Lab · standalone analysis build</span><span>Source: ESPN public schedules, summaries, and box scores · NBA official scorer report used for one documented override</span></footer>
+    </div>
+  </main>
+
+  <script id="dashboard-data" type="application/json">__DASHBOARD_DATA__</script>
+  <script>
+    (() => {
+      "use strict";
+      const data = JSON.parse(document.getElementById("dashboard-data").textContent);
+      const $ = id => document.getElementById(id);
+      const number = value => Number(value || 0).toLocaleString("en-US");
+      const pct = value => value == null ? "—" : `${Number(value).toFixed(1)}%`;
+      const escapeHtml = value => String(value ?? "").replace(/[&<>'"]/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"})[char]);
+      const dimensionCopy = {
+        trip_type: "Results by free throw trip type",
+        position: "First, second, and third attempts within a trip",
+        previous_result: "How the next attempt changes after a make or miss",
+        interruption_state: "Attempts with a timeout, review, or substitution before the shot",
+        interruption_type: "The specific break that occurred before the attempt",
+        period: "Performance by quarter and overtime period",
+        phase: "Regular season, Play-In, and playoff performance",
+        clutch: "Final five minutes with the score within five points",
+        score_state: "Whether the shooter’s team was leading, tied, or trailing",
+        total_minutes: "Total minutes accumulated before the attempt, in 10-minute bands",
+        stint_minutes: "Current uninterrupted stint before the attempt, in 10-minute bands",
+        venue: "Home and away performance"
+      };
+      const state = { type: "league", teamId: "", playerId: "", dimension: "trip_type" };
+
+      function teamById(id) { return data.teams.find(team => team.id === id); }
+      function currentEntity() {
+        if (state.type === "league") return { name: `${data.meta.season} NBA`, kicker: "League-wide summary", summary: data.league };
+        const team = teamById(state.teamId);
+        if (state.type === "team") return { name: team.name, kicker: `${team.abbreviation} team summary`, summary: team.summary, team };
+        const player = team.players.find(item => item.id === state.playerId);
+        return { name: player.name, kicker: `${team.abbreviation} player profile`, summary: player.summary, team, player };
+      }
+
+      function setRoute(type, teamId = "", playerId = "") {
+        const next = type === "league" ? "#league" : type === "team" ? `#team=${encodeURIComponent(teamId)}` : `#team=${encodeURIComponent(teamId)}&player=${encodeURIComponent(playerId)}`;
+        if (location.hash === next) parseRoute(); else location.hash = next;
+        closeNav();
+      }
+
+      function parseRoute() {
+        const raw = location.hash.slice(1);
+        if (!raw || raw === "league") Object.assign(state, { type: "league", teamId: "", playerId: "" });
+        else {
+          const params = new URLSearchParams(raw);
+          const teamId = params.get("team") || "";
+          const playerId = params.get("player") || "";
+          if (!teamById(teamId)) Object.assign(state, { type: "league", teamId: "", playerId: "" });
+          else Object.assign(state, { type: playerId ? "player" : "team", teamId, playerId });
+        }
+        render();
+      }
+
+      function buildNav(filter = "") {
+        const query = filter.trim().toLowerCase();
+        $("team-nav").innerHTML = data.teams.map(team => {
+          const matchingPlayers = team.players.filter(player => player.name.toLowerCase().includes(query));
+          if (query && !team.name.toLowerCase().includes(query) && !team.abbreviation.toLowerCase().includes(query) && !matchingPlayers.length) return "";
+          const players = (query ? matchingPlayers : team.players).map(player => `<button class="player-button${state.type === "player" && state.teamId === team.id && state.playerId === player.id ? " active" : ""}" type="button" data-player="${escapeHtml(player.id)}" data-team="${escapeHtml(team.id)}">${escapeHtml(player.name)}</button>`).join("");
+          const open = query || state.teamId === team.id;
+          return `<div class="team-group${open ? " open" : ""}" data-group="${escapeHtml(team.id)}"><button class="team-button${state.type === "team" && state.teamId === team.id ? " active" : ""}" type="button" data-team="${escapeHtml(team.id)}" aria-expanded="${open}"><span class="team-code">${escapeHtml(team.abbreviation)}</span><span class="team-name">${escapeHtml(team.name)}</span><span class="chevron">▶</span></button><div class="player-list">${players}</div></div>`;
+        }).join("");
+        $("team-nav").querySelectorAll(".team-button").forEach(button => button.addEventListener("click", () => {
+          const group = button.closest(".team-group");
+          if (group.classList.contains("open") && state.type === "team" && state.teamId === button.dataset.team) group.classList.remove("open");
+          else { group.classList.add("open"); setRoute("team", button.dataset.team); }
+          button.setAttribute("aria-expanded", group.classList.contains("open"));
+        }));
+        $("team-nav").querySelectorAll(".player-button").forEach(button => button.addEventListener("click", () => setRoute("player", button.dataset.team, button.dataset.player)));
+      }
+
+      function renderBreakdown(summary) {
+        const values = summary.breakdowns[state.dimension] || [];
+        $("dimension-note").textContent = dimensionCopy[state.dimension];
+        $("breakdown-chart").innerHTML = values.length ? values.map(item => `<div class="chart-row"><span class="chart-label" title="${escapeHtml(item.label)}">${escapeHtml(item.label)}</span><span class="bar-track"><span class="bar" style="width:${Math.max(1, Number(item.pct || 0))}%"></span></span><span class="chart-pct">${pct(item.pct)}</span><span class="chart-n">${number(item.attempts)} FTA</span></div>`).join("") : '<div class="empty">No attempts are available for this split.</div>';
+      }
+
+      function renderRoster(team) {
+        const panel = $("roster-panel");
+        if (!team || state.type !== "team") { panel.hidden = true; return; }
+        panel.hidden = false;
+        const players = [...team.players].sort((a,b) => b.summary.overall.attempts - a.summary.overall.attempts);
+        $("roster").innerHTML = players.map(player => `<button class="roster-card" type="button" data-player="${escapeHtml(player.id)}"><span><span class="roster-name">${escapeHtml(player.name)}</span><span class="roster-sample">${number(player.summary.overall.makes)} / ${number(player.summary.overall.attempts)} free throws</span></span><span class="roster-rate">${pct(player.summary.overall.pct)}</span></button>`).join("");
+        $("roster").querySelectorAll("button").forEach(button => button.addEventListener("click", () => setRoute("player", team.id, button.dataset.player)));
+      }
+
+      function render() {
+        const entity = currentEntity();
+        const overall = entity.summary.overall;
+        $("league-nav").classList.toggle("active", state.type === "league");
+        $("crumbs").textContent = state.type === "league" ? "NBA / League overview" : state.type === "team" ? `NBA / ${entity.team.name}` : `NBA / ${entity.team.name} / ${entity.player.name}`;
+        $("kicker").textContent = entity.kicker;
+        $("page-title").textContent = entity.name;
+        $("subtitle").textContent = state.type === "league" ? "Every free throw, separated by sequence, trip type, interruption, game state, quarter, and player workload." : state.type === "team" ? `Team-level situational profile with direct access to ${entity.team.players.length} player breakdowns.` : `Every tracked attempt for ${entity.player.name} with sequence, interruption, game-state, and workload context.`;
+        $("hero-rate").textContent = pct(overall.pct);
+        $("attempts").textContent = number(overall.attempts);
+        $("makes").textContent = number(overall.makes);
+        $("misses").textContent = number(overall.misses);
+        if (state.type === "league") { $("context-label").textContent = "Players"; $("context-value").textContent = number(data.meta.players); $("context-note").textContent = "Players with attempts"; }
+        else if (state.type === "team") { $("context-label").textContent = "Players"; $("context-value").textContent = number(entity.team.players.length); $("context-note").textContent = "Team player profiles"; }
+        else { const trips = entity.summary.breakdowns.trip_type.length; $("context-label").textContent = "Trip types"; $("context-value").textContent = number(trips); $("context-note").textContent = "Observed situations"; }
+        $("insights").innerHTML = entity.summary.analysis.map(item => `<p class="insight">${escapeHtml(item)}</p>`).join("");
+        renderBreakdown(entity.summary);
+        renderRoster(entity.team);
+        buildNav($("nav-search").value);
+        document.title = `${entity.name} · NBA Free Throw Situation Lab`;
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function closeNav() { document.body.classList.remove("nav-open"); $("menu-button").setAttribute("aria-expanded", "false"); }
+      $("league-nav").addEventListener("click", () => setRoute("league"));
+      $("dimension-select").addEventListener("change", event => { state.dimension = event.target.value; renderBreakdown(currentEntity().summary); });
+      $("nav-search").addEventListener("input", event => buildNav(event.target.value));
+      $("menu-button").addEventListener("click", () => { const open = document.body.classList.toggle("nav-open"); $("menu-button").setAttribute("aria-expanded", String(open)); });
+      $("overlay").addEventListener("click", closeNav);
+      window.addEventListener("hashchange", parseRoute);
+      parseRoute();
+    })();
+  </script>
+</body>
+</html>

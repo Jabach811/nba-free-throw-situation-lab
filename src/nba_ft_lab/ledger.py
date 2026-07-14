@@ -10,6 +10,8 @@ from nba_ft_lab.boxscore import (
     extract_team_free_throw_totals,
 )
 from nba_ft_lab.cache import JsonCache
+from nba_ft_lab.dashboard_data import build_dashboard_data
+from nba_ft_lab.floor_time import attach_floor_time
 from nba_ft_lab.repairs import (
     apply_source_overrides,
     repair_missing_first_attempts,
@@ -138,6 +140,7 @@ def build_ledger(
             game_attempts, inferred_repairs = repair_missing_first_attempts(
                 game_attempts, player_totals
             )
+            game_attempts = attach_floor_time(game_attempts, summary)
             attempts.extend(game_attempts)
             validation = validate_game(
                 game_id, game_attempts, expected, team_totals
@@ -188,6 +191,9 @@ def build_ledger(
         "game_failures": all_failures,
         "reconciliation_mismatches": reconciliation_mismatches,
         "classification_anomalies": anomaly_count,
+        "floor_time_unresolved": sum(
+            row.get("floor_time_confidence") != "high" for row in attempts
+        ),
         "source_repairs": source_repairs,
         "player_boxscore_gaps": player_boxscore_gaps,
         "attempts": len(attempts),
@@ -203,4 +209,9 @@ def build_ledger(
         ),
     }
     _write_json(data_dir / "ledger-manifest.json", manifest)
+    teams = json.loads((data_dir / "teams.json").read_text(encoding="utf-8"))
+    _write_json(
+        data_dir / "dashboard-data.json",
+        build_dashboard_data(attempts, teams, manifest),
+    )
     return manifest

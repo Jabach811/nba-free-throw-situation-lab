@@ -208,6 +208,7 @@ def repair_missing_first_attempts(
         inferred["attempt_id"] = f'{second["attempt_id"]}-inferred-first'
         inferred["event_id"] = ""
         inferred["event_index"] = int(second.get("event_index", 0)) - 1
+        inferred["source_event_index"] = int(second.get("event_index", 0))
         inferred["source_sequence"] = ""
         inferred["made"] = inferred_made
         inferred["attempt_number"] = 1
