@@ -4,8 +4,17 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from nba_ft_lab.attempts import classify_game
-from nba_ft_lab.boxscore import extract_boxscore
+from nba_ft_lab.boxscore import (
+    extract_boxscore,
+    extract_player_free_throw_totals,
+    extract_team_free_throw_totals,
+)
 from nba_ft_lab.cache import JsonCache
+from nba_ft_lab.repairs import (
+    apply_source_overrides,
+    repair_missing_first_attempts,
+    repair_shooter_attributions,
+)
 from nba_ft_lab.validation import aggregate_trips, validate_game
 
 
@@ -100,6 +109,14 @@ def build_ledger(
     attempts = []
     validations = []
     parse_failures = []
+    source_repairs = []
+    player_boxscore_gaps = []
+    overrides_path = root / "config" / "source-overrides.json"
+    source_overrides = (
+        json.loads(overrides_path.read_text(encoding="utf-8"))
+        if overrides_path.exists()
+        else []
+    )
 
     for game in games:
         game_id = str(game["id"])
@@ -109,9 +126,37 @@ def build_ledger(
         try:
             summary = json.loads(path.read_text(encoding="utf-8"))
             _, expected = extract_boxscore(summary)
+            player_totals = extract_player_free_throw_totals(summary)
+            team_totals = extract_team_free_throw_totals(summary)
             game_attempts = classify_game(game, summary)
+            game_attempts, external_repairs = apply_source_overrides(
+                game_attempts, source_overrides
+            )
+            game_attempts, attribution_repairs = repair_shooter_attributions(
+                game_attempts, player_totals
+            )
+            game_attempts, inferred_repairs = repair_missing_first_attempts(
+                game_attempts, player_totals
+            )
             attempts.extend(game_attempts)
-            validations.append(validate_game(game_id, game_attempts, expected))
+            validation = validate_game(
+                game_id, game_attempts, expected, team_totals
+            )
+            validations.append(validation)
+            player_boxscore_gaps.extend(
+                {"game_id": game_id, **gap}
+                for gap in validation["player_boxscore_gaps"]
+            )
+            source_repairs.extend(
+                {
+                    "game_id": game_id,
+                    "attempt_id": row.get("attempt_id", ""),
+                    "repair": row.get("source_repair", ""),
+                    "evidence": row.get("repair_evidence", ""),
+                }
+                for row in game_attempts
+                if row.get("source_repair")
+            )
         except Exception as error:
             parse_failures.append({"game_id": game_id, "error": str(error)})
 
@@ -143,6 +188,8 @@ def build_ledger(
         "game_failures": all_failures,
         "reconciliation_mismatches": reconciliation_mismatches,
         "classification_anomalies": anomaly_count,
+        "source_repairs": source_repairs,
+        "player_boxscore_gaps": player_boxscore_gaps,
         "attempts": len(attempts),
         "makes": sum(bool(row["made"]) for row in attempts),
         "trips": len(trips),

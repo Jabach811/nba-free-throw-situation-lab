@@ -68,6 +68,8 @@ class LedgerTests(unittest.TestCase):
             summary["boxscore"]["players"][1]["statistics"][0]["athletes"][0][
                 "stats"
             ] = ["25", "0-0"]
+            summary["boxscore"]["teams"][0]["statistics"][0]["displayValue"] = "1-1"
+            summary["boxscore"]["teams"][1]["statistics"][0]["displayValue"] = "0-0"
             summary["plays"] = [
                 {
                     "id": "ft",

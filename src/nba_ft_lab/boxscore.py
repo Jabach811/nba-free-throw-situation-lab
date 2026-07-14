@@ -1,15 +1,50 @@
-def extract_boxscore(summary: dict):
-    players = {}
-    expected = {}
+def _parse_free_throws(value: str) -> dict[str, int]:
+    if "-" not in value:
+        return {"makes": 0, "attempts": 0}
+    makes, attempts = value.rsplit("-", 1)
+    return {"makes": int(makes), "attempts": int(attempts)}
+
+
+def extract_player_free_throw_totals(
+    summary: dict,
+) -> dict[tuple[str, str], dict[str, int]]:
+    totals = {}
     for block in summary.get("boxscore", {}).get("players", []):
         team_id = str(block.get("team", {}).get("id"))
         for group in block.get("statistics", []):
             keys = group.get("keys", [])
-            ft_index = (
-                keys.index("freeThrowsMade-freeThrowsAttempted")
-                if "freeThrowsMade-freeThrowsAttempted" in keys
-                else None
-            )
+            if "freeThrowsMade-freeThrowsAttempted" not in keys:
+                continue
+            ft_index = keys.index("freeThrowsMade-freeThrowsAttempted")
+            for entry in group.get("athletes", []):
+                stats = entry.get("stats", [])
+                if len(stats) <= ft_index:
+                    continue
+                player_id = str(entry.get("athlete", {}).get("id"))
+                totals[(team_id, player_id)] = _parse_free_throws(stats[ft_index])
+    return totals
+
+
+def extract_team_free_throw_totals(summary: dict) -> dict[str, dict[str, int]]:
+    totals = {}
+    for block in summary.get("boxscore", {}).get("teams", []):
+        team_id = str(block.get("team", {}).get("id"))
+        for statistic in block.get("statistics", []):
+            if statistic.get("name") == "freeThrowsMade-freeThrowsAttempted":
+                totals[team_id] = _parse_free_throws(
+                    str(statistic.get("displayValue", ""))
+                )
+                break
+    return totals
+
+
+def extract_boxscore(summary: dict):
+    players = {}
+    player_totals = extract_player_free_throw_totals(summary)
+    for block in summary.get("boxscore", {}).get("players", []):
+        team_id = str(block.get("team", {}).get("id"))
+        for group in block.get("statistics", []):
+            keys = group.get("keys", [])
             for entry in group.get("athletes", []):
                 athlete = entry.get("athlete", {})
                 player_id = str(athlete.get("id"))
@@ -17,11 +52,7 @@ def extract_boxscore(summary: dict):
                     "displayName",
                     athlete.get("shortName", player_id),
                 )
-                if ft_index is not None and len(entry.get("stats", [])) > ft_index:
-                    value = entry["stats"][ft_index]
-                    expected[(team_id, player_id)] = (
-                        int(value.rsplit("-", 1)[-1]) if "-" in value else 0
-                    )
+    expected = {key: value["attempts"] for key, value in player_totals.items()}
     return players, expected
 
 

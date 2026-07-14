@@ -25,6 +25,70 @@ def _interruption_labels(plays: list[dict]) -> list[str]:
     return list(dict.fromkeys(labels))
 
 
+def _made_shot_player_id(
+    prior: list[dict],
+    team_id: str,
+    players: dict[tuple[str, str], str],
+) -> str:
+    foul_index = next(
+        (
+            index
+            for index in range(len(prior) - 1, -1, -1)
+            if "foul" in play_text(prior[index]).lower()
+        ),
+        None,
+    )
+    if foul_index is None or "shooting foul" not in play_text(prior[foul_index]).lower():
+        return ""
+
+    foul_clock = prior[foul_index].get("clock", {}).get("displayValue", "")
+    for shot_index in range(foul_index - 1, -1, -1):
+        prior_play = prior[shot_index]
+        text = play_text(prior_play).lower()
+        if not text:
+            continue
+        if str(prior_play.get("team", {}).get("id")) != team_id:
+            return ""
+        if " makes " not in f" {text} " and "made shot" not in text:
+            return ""
+        if prior_play.get("clock", {}).get("displayValue", "") != foul_clock:
+            return ""
+        for participant in prior_play.get("participants", []):
+            player_id = str(participant.get("athlete", {}).get("id"))
+            if (team_id, player_id) in players:
+                return player_id
+        return ""
+    return ""
+
+
+def _duplicate_free_throw_events(plays: list[dict]) -> tuple[set[int], dict[int, str]]:
+    latest_by_signature = {}
+    skipped = set()
+    repaired = {}
+    for index, play in enumerate(plays):
+        text = play.get("text", "")
+        if "free throw" not in text.lower():
+            continue
+        signature = (
+            str(play.get("team", {}).get("id")),
+            tuple(
+                str(item.get("athlete", {}).get("id"))
+                for item in play.get("participants", [])
+            ),
+            play.get("period", {}).get("number"),
+            play.get("clock", {}).get("displayValue"),
+            play.get("awayScore"),
+            play.get("homeScore"),
+            text,
+        )
+        previous = latest_by_signature.get(signature)
+        if previous is not None and index - previous <= 6:
+            skipped.add(previous)
+            repaired[index] = str(plays[previous].get("id", ""))
+        latest_by_signature[signature] = index
+    return skipped, repaired
+
+
 def classify_game(game: dict, summary: dict) -> list[dict]:
     game_id = str(game["id"])
     plays = summary.get("plays", [])
@@ -32,8 +96,11 @@ def classify_game(game: dict, summary: dict) -> list[dict]:
     context = extract_team_context(summary)
     states = {}
     rows = []
+    skipped_duplicates, duplicate_repairs = _duplicate_free_throw_events(plays)
 
     for event_index, play in enumerate(plays):
+        if event_index in skipped_duplicates:
+            continue
         combined = play_text(play)
         if "free throw" not in combined.lower():
             continue
@@ -52,8 +119,17 @@ def classify_game(game: dict, summary: dict) -> list[dict]:
 
         match = FT_RE.search(combined)
         number, length = map(int, match.groups()) if match else (1, 1)
-        key = (team_id, player_id)
         prior = plays[max(0, event_index - 12):event_index]
+        source_player_id = player_id
+        preliminary_type, preliminary_evidence = classify_trip_type(
+            prior, length, combined
+        )
+        attribution_candidate_player_id = ""
+        if number == 1 and preliminary_type == "and-one":
+            attribution_candidate_player_id = _made_shot_player_id(
+                prior, team_id, players
+            )
+        key = (team_id, player_id)
 
         if number == 1 or key not in states:
             foul_positions = [
@@ -66,11 +142,10 @@ def classify_game(game: dict, summary: dict) -> list[dict]:
                 if foul_positions
                 else []
             )
-            trip_type, evidence = classify_trip_type(prior, length, combined)
             states[key] = {
                 "trip_id": f"{game_id}-{play.get('id', event_index)}",
-                "trip_type": trip_type,
-                "evidence": evidence,
+                "trip_type": preliminary_type,
+                "evidence": preliminary_evidence,
                 "previous": "",
                 "previous_time": None,
                 "last_event_index": None,
@@ -121,6 +196,16 @@ def classify_game(game: dict, summary: dict) -> list[dict]:
                 "venue": team_context["venue"],
                 "player_id": player_id,
                 "player_name": players.get((team_id, player_id), player_id),
+                "source_player_id": source_player_id,
+                "shooter_corrected": False,
+                "attribution_candidate_player_id": attribution_candidate_player_id,
+                "attribution_candidate_player_name": players.get(
+                    (team_id, attribution_candidate_player_id), ""
+                ),
+                "source_repair": (
+                    "stale duplicate removed" if event_index in duplicate_repairs else ""
+                ),
+                "removed_source_event_id": duplicate_repairs.get(event_index, ""),
                 "event_id": play.get("id", ""),
                 "event_index": event_index,
                 "source_sequence": play.get("sequenceNumber", ""),

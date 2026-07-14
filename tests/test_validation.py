@@ -27,6 +27,24 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(result["player_mismatches"][0]["actual"], 1)
         self.assertEqual(result["team_mismatches"][0]["expected"], 2)
 
+    def test_accepts_documented_player_boxscore_gap_when_team_total_reconciles(self):
+        attempts = [
+            {"team_id": "1", "player_id": "11"},
+            {"team_id": "1", "player_id": "12"},
+            {"team_id": "1", "player_id": "12"},
+        ]
+
+        result = validate_game(
+            "g",
+            attempts,
+            {("1", "11"): 1},
+            {"1": {"makes": 2, "attempts": 3}},
+        )
+
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["player_boxscore_gaps"][0]["player_id"], "12")
+        self.assertEqual(result["player_boxscore_gaps"][0]["attempts"], 2)
+
     def test_aggregates_attempt_sequence(self):
         common = {
             "trip_id": "t",
