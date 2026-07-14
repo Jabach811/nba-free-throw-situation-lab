@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Build status for the 2025–26 NBA Free Throw Situation Lab.">
+  <title>NBA Free Throw Situation Lab — Build Status</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090d12;
+      --panel: #111821;
+      --panel-2: #17212d;
+      --line: #263446;
+      --text: #eef3f8;
+      --muted: #91a0b3;
+      --accent: #ffb24a;
+      --accent-2: #df7635;
+      --good: #63d5a1;
+      --radius: 16px;
+      --shadow: 0 28px 80px rgba(0, 0, 0, .38);
+      --ease: cubic-bezier(.2, .8, .2, 1);
+    }
+
+    * { box-sizing: border-box; }
+    html { background: var(--bg); scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 78% 4%, rgba(255, 178, 74, .10), transparent 24rem),
+        linear-gradient(180deg, #0d131b 0, var(--bg) 45%);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .3;
+      background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.018) 0 1px, transparent 1px 4px);
+      mix-blend-mode: soft-light;
+    }
+
+    a { color: inherit; }
+    .skip-link {
+      position: fixed;
+      left: 16px;
+      top: -60px;
+      z-index: 10;
+      padding: 12px 16px;
+      border-radius: 8px;
+      color: #111;
+      background: var(--accent);
+      transition: top .2s ease;
+    }
+    .skip-link:focus { top: 16px; }
+
+    .shell {
+      width: min(1180px, calc(100% - 36px));
+      margin: 0 auto;
+      padding: 26px 0 48px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 14px 0 34px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: .78rem;
+      font-weight: 850;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    .mark {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border: 1px solid rgba(255, 178, 74, .55);
+      border-radius: 50%;
+      color: var(--accent);
+      background: rgba(255, 178, 74, .07);
+      font-size: .7rem;
+      box-shadow: inset 0 0 0 4px var(--bg);
+    }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 34px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: #c9d4df;
+      background: rgba(17, 24, 33, .72);
+      font-size: .78rem;
+    }
+    .status::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--good);
+      box-shadow: 0 0 0 5px rgba(99, 213, 161, .1);
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr);
+      gap: 18px;
+    }
+    .hero-copy, .phase-card, .metric, .next {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: linear-gradient(145deg, rgba(23, 33, 45, .94), rgba(13, 19, 27, .94));
+      box-shadow: var(--shadow);
+    }
+    .hero-copy {
+      position: relative;
+      overflow: hidden;
+      padding: clamp(28px, 6vw, 66px);
+    }
+    .hero-copy::after {
+      content: "FT";
+      position: absolute;
+      right: -18px;
+      bottom: -54px;
+      color: rgba(255, 255, 255, .025);
+      font-size: clamp(10rem, 24vw, 20rem);
+      font-weight: 950;
+      line-height: .8;
+      letter-spacing: -.08em;
+    }
+    .eyebrow {
+      margin: 0 0 22px;
+      color: var(--accent);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .72rem;
+      font-weight: 750;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    h1 {
+      position: relative;
+      z-index: 1;
+      max-width: 850px;
+      margin: 0;
+      font-size: clamp(2.5rem, 7vw, 6.25rem);
+      line-height: .91;
+      letter-spacing: -.065em;
+    }
+    .lede {
+      position: relative;
+      z-index: 1;
+      max-width: 64ch;
+      margin: 28px 0 0;
+      color: #b8c4d1;
+      font-size: clamp(1rem, 1.6vw, 1.18rem);
+      line-height: 1.7;
+    }
+
+    .phase-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 28px;
+    }
+    .phase-card h2, .next h2 {
+      margin: 0;
+      font-size: 1rem;
+      letter-spacing: .02em;
+    }
+    .phase-label {
+      margin: 12px 0 6px;
+      color: var(--muted);
+      font-size: .78rem;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+    }
+    .phase-name {
+      margin: 0;
+      color: var(--accent);
+      font-size: clamp(1.8rem, 4vw, 3rem);
+      font-weight: 850;
+      letter-spacing: -.04em;
+    }
+    .rail {
+      display: grid;
+      gap: 14px;
+      margin-top: 30px;
+    }
+    .step {
+      display: grid;
+      grid-template-columns: 24px 1fr;
+      gap: 12px;
+      align-items: start;
+      color: var(--muted);
+      font-size: .88rem;
+      line-height: 1.45;
+    }
+    .step b {
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      color: #07120d;
+      background: var(--good);
+      font-size: .72rem;
+    }
+    .step.current { color: var(--text); }
+    .step.current b { background: var(--accent); }
+    .step.future b {
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid var(--line);
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-top: 18px;
+    }
+    .metric { padding: 22px; box-shadow: none; }
+    .metric span {
+      display: block;
+      color: var(--muted);
+      font-size: .7rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .metric strong {
+      display: block;
+      margin-top: 8px;
+      font-size: clamp(1.8rem, 4vw, 3.2rem);
+      line-height: 1;
+      letter-spacing: -.05em;
+    }
+    .metric small {
+      display: block;
+      margin-top: 9px;
+      color: #9eacba;
+      line-height: 1.4;
+    }
+
+    .next {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 20px;
+      align-items: center;
+      margin-top: 18px;
+      padding: 26px 28px;
+      box-shadow: none;
+    }
+    .next p {
+      max-width: 70ch;
+      margin: 8px 0 0;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .tag {
+      padding: 9px 12px;
+      border: 1px solid rgba(255, 178, 74, .35);
+      border-radius: 8px;
+      color: var(--accent);
+      background: rgba(255, 178, 74, .06);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .72rem;
+      white-space: nowrap;
+    }
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 26px 2px 0;
+      color: #6f7d8c;
+      font-size: .75rem;
+    }
+
+    @media (max-width: 850px) {
+      .hero { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .phase-card { min-height: 360px; }
+    }
+    @media (max-width: 520px) {
+      .shell { width: min(100% - 24px, 1180px); padding-top: 14px; }
+      header { align-items: flex-start; padding-bottom: 22px; }
+      .brand span:last-child { max-width: 150px; }
+      .hero-copy, .phase-card { padding: 24px; }
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .metric { padding: 18px; }
+      .next { grid-template-columns: 1fr; padding: 22px; }
+      .tag { justify-self: start; }
+      footer { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to project status</a>
+  <div class="shell">
+    <header aria-label="Project header">
+      <div class="brand"><span class="mark">FT</span><span>NBA Situation Lab</span></div>
+      <div class="status">Foundation verified</div>
+    </header>
+
+    <main id="main">
+      <section class="hero" aria-labelledby="page-title">
+        <article class="hero-copy">
+          <p class="eyebrow">2025–26 · Regular Season + Play-In + Playoffs</p>
+          <h1 id="page-title">Every free throw has a situation.</h1>
+          <p class="lede">Aggregate percentage is only the starting line. This project is building an attempt-level view of sequence, interruption, game context, and player workload across the complete NBA season.</p>
+        </article>
+
+        <aside class="phase-card" aria-labelledby="build-phase">
+          <div>
+            <h2 id="build-phase">Current build phase</h2>
+            <p class="phase-label">Phase 01</p>
+            <p class="phase-name">Season inventory</p>
+          </div>
+          <div class="rail" aria-label="Project build stages">
+            <div class="step"><b>✓</b><span>League schedule discovered, cached, and deduplicated.</span></div>
+            <div class="step current"><b>2</b><span>Play-by-play ingestion and reconciliation comes next.</span></div>
+            <div class="step future"><b>3</b><span>Classification, analysis, and the standalone workbench follow.</span></div>
+          </div>
+        </aside>
+      </section>
+
+      <section class="metrics" aria-label="Verified foundation metrics">
+        <article class="metric"><span>NBA teams</span><strong>30</strong><small>Full league directory</small></article>
+        <article class="metric"><span>Schedule records</span><strong>1,326</strong><small>Deduplicated by event ID</small></article>
+        <article class="metric"><span>Completed games</span><strong>1,322</strong><small>Ready for game-log intake</small></article>
+        <article class="metric"><span>Exceptions</span><strong>4</strong><small>4 postponed records preserved</small></article>
+      </section>
+
+      <section class="next" aria-labelledby="next-title">
+        <div>
+          <h2 id="next-title">Dashboard is the next build phase</h2>
+          <p>This live page reports what is actually verified today. The league, team, player, and attempt explorer will replace it after play-by-play totals reconcile against every box score.</p>
+        </div>
+        <span class="tag">inventory_complete: true</span>
+      </section>
+    </main>
+
+    <footer>
+      <span>NBA Free Throw Situation Lab</span>
+      <span>Source foundation: ESPN public schedules · Built July 2026</span>
+    </footer>
+  </div>
+</body>
+</html>
