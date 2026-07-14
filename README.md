@@ -24,3 +24,19 @@ The command writes:
 Rerunning the command reads valid cached responses instead of downloading them again. Derived inventory files are rebuilt atomically from the cache.
 
 This phase proves that the season inventory is complete. Play-by-play download, free-throw classification, box-score reconciliation, summaries, and the standalone HTML dashboard are delivered by later build phases.
+
+## Build the free-throw ledger
+
+Run a three-game audit before the full season:
+
+```powershell
+python scripts/build_ledger.py --season-end-year 2026 --workers 3 --limit 3
+```
+
+Then build the complete cached ledger:
+
+```powershell
+python scripts/build_ledger.py --season-end-year 2026 --workers 6
+```
+
+The ledger builder writes attempt and trip CSV files plus game-level validation and a release manifest under `data/`. A run is complete only when every requested game downloads, player and team attempt totals reconcile, and classification anomalies are zero.
